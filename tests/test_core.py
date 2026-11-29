@@ -43,6 +43,20 @@ class T(unittest.TestCase):
         import json
         d = json.loads(self._run("--json"))
         self.assertEqual(d["idle_rebuilds"]["count"], 1); self.assertEqual(d["idle_rebuilds_5min"]["count"], 2)
+    def test_date_filters_use_an_inclusive_start_and_exclusive_end(self):
+        import json
+        included = json.loads(self._run("--json", "--since", "2026-10-12", "--until", "2026-10-13"))
+        before = json.loads(self._run("--json", "--until", "2026-10-12"))
+        after = json.loads(self._run("--json", "--since", "2026-10-13"))
+        self.assertEqual(set(included["sessions"]), {"aaaaaaaa-0000-4000-8000-000000000001"})
+        self.assertEqual(before["sessions"], {})
+        self.assertEqual(set(after["sessions"]), {"bbbbbbbb-0000-4000-8000-000000000002"})
+    def test_invalid_date_has_an_argument_error(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+            main(["--since", "2026-02-30"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("YYYY-MM-DD", stderr.getvalue())
     def _run(self, *extra):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf): main(["--projects-dir", self.root, "--home", self.home, *extra])

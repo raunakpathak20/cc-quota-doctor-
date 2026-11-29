@@ -1,4 +1,5 @@
 import argparse, json, os, sys
+from datetime import date, datetime, time, timezone
 from .core import analyze, find_claude_md, project_rollup, fixes, total, new_stats, idle_summary, DEFAULT_IDLE_MIN, SHORT_TTL_MIN
 from . import __version__
 
@@ -51,11 +52,24 @@ def render_text(res, projs, mds, fx, top=5, idle_minutes=DEFAULT_IDLE_MIN):
     L += [f"  {i}. {f}" for i, f in enumerate(fx[:3], 1)] or ["  Nothing obvious. Your usage looks lean."]
     return "\n".join(L)
 
+def _utc_date(value):
+    try:
+        day = date.fromisoformat(value)
+        if day.isoformat() == value:
+            return datetime.combine(day, time.min, timezone.utc)
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("expected a UTC date in YYYY-MM-DD format")
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="cc-quota-doctor", description="Diagnose what burns Claude Code quota, from local transcripts. Offline.")
     ap.add_argument("--projects-dir", default="~/.claude/projects")
     ap.add_argument("--home", default="~", help="home dir used to find ~/.claude/CLAUDE.md")
     ap.add_argument("--top", type=int, default=5)
+    ap.add_argument("--since", type=_utc_date, metavar="YYYY-MM-DD",
+                    help="include messages on or after this UTC date")
+    ap.add_argument("--until", type=_utc_date, metavar="YYYY-MM-DD",
+                    help="include messages before this UTC date")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--idle-minutes", type=int, default=DEFAULT_IDLE_MIN,
                     help="idle gap treated as a cache expiry (default 60 = subscription TTL; use 5 for API key/usage credits)")
@@ -64,12 +78,15 @@ def main(argv=None):
     ap.add_argument("--out", help="write the report to this file (UTF-8) instead of stdout")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
+    if a.since and a.until and a.since > a.until:
+        ap.error("--since must be on or before --until")
     for st in (sys.stdout, sys.stderr):
         try: st.reconfigure(errors="replace")
         except Exception: pass
     if not os.path.isdir(os.path.expanduser(a.projects_dir)):
         print(f"No transcripts at {a.projects_dir}", file=sys.stderr); return 1
-    res, projs, mds, fx = build_report(a.projects_dir, a.home, a.top, idle_minutes=a.idle_minutes)
+    res, projs, mds, fx = build_report(a.projects_dir, a.home, a.top, since=a.since, until=a.until,
+                                       idle_minutes=a.idle_minutes)
     if a.share:
         from .share import build_share, dumps, ShareLeak
         try:

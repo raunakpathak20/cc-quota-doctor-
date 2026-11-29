@@ -23,11 +23,14 @@ python -m cc_quota_doctor
 cc-quota-doctor                         # reads ~/.claude/projects
 cc-quota-doctor --top 10                # show more projects/sessions
 cc-quota-doctor --json > usage.json     # machine-readable
+cc-quota-doctor --since 2026-10-12 --until 2026-10-13  # October 12 in UTC
 cc-quota-doctor --idle-minutes 5        # API key / usage credits (5-min cache TTL)
 cc-quota-doctor --share --out share.json  # redacted, numbers-only report you can send to someone
 cc-quota-doctor --projects-dir PATH --home PATH
 ```
 On Windows, the default `~` resolves to `%USERPROFILE%`.
+Date filters accept `YYYY-MM-DD` and use midnight UTC. `--since` includes
+the given date, and `--until` excludes it. Either flag can be used on its own.
 
 ## What it reports
 - tokens per project and per session: input, output, cache write, cache read
