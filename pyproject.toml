@@ -1,13 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "cc-quota-doctor"
-version = "0.3.0"
+dynamic = ["version"]
 description = "Offline diagnosis of what burns Claude Code quota, from local transcripts"
-license = {text = "MIT"}
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
+authors = [{name = "Raunak Pathak"}]
+keywords = ["claude", "claude-code", "anthropic", "tokens", "usage", "quota", "prompt-caching", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/raunakpathak20/cc-quota-doctor-"
+Source = "https://github.com/raunakpathak20/cc-quota-doctor-"
+Issues = "https://github.com/raunakpathak20/cc-quota-doctor-/issues"
+Changelog = "https://github.com/raunakpathak20/cc-quota-doctor-/blob/main/CHANGELOG.md"
+
 [project.scripts]
 cc-quota-doctor = "cc_quota_doctor.cli:main"
-[build-system]
-requires = ["setuptools>=61"]
-build-backend = "setuptools.build_meta"
+
 [tool.setuptools]
 packages = ["cc_quota_doctor"]
+
+[tool.setuptools.dynamic]
+version = {attr = "cc_quota_doctor.__version__"}
