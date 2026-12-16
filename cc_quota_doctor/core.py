@@ -9,6 +9,13 @@ from datetime import datetime, timedelta
 DEFAULT_IDLE_MIN = 60
 SHORT_TTL_MIN = 5
 REBUILD_MIN_TOKENS = 5000
+
+CLAUDE_MD_TOKEN_LIMIT = 1500  # Estimated tokens per CLAUDE.md file.
+CACHE_READ_PER_TURN_LIMIT = 80000  # Average cached tokens read per turn.
+FIRST_TURN_TOKEN_LIMIT = 20000  # Average context size at session start.
+SUBAGENT_SHARE_LIMIT = 0.3  # Fraction of total tokens used by subagents.
+TOOL_OUTPUT_TOKEN_LIMIT = 5000  # Estimated tokens per tool result.
+
 # Relative per-token API prices vs. base input (platform.claude.com prompt-caching docs):
 # cache read 0.1x, 5-min cache write 1.25x. Used ONLY to rank fixes; plan-limit accounting is unpublished.
 W_READ, W_WRITE = 0.1, 1.25
@@ -158,14 +165,14 @@ def fixes(res, claude_mds, projs, idle_minutes=DEFAULT_IDLE_MIN):
     grand = total(S) + total(S, "sub_") or 1
     out = []
     turns = max(1, S["turns"])
-    for m in [m for m in claude_mds if m["est_tokens"] > 1500]:
+    for m in [m for m in claude_mds if m["est_tokens"] > CLAUDE_MD_TOKEN_LIMIT]:
         out.append((m["est_tokens"] * turns * W_READ + m["est_tokens"] * W_WRITE * len(res["sessions"]),
-                    f"Slim {m['path']} (~{m['est_tokens']:,} tokens; part of every request in every session) to under 1,500 tokens. Move situational sections into skills or docs read on demand. Edits apply after /clear or a restart."))
+                    f"Slim {m['path']} (~{m['est_tokens']:,} tokens; part of every request in every session) to under {CLAUDE_MD_TOKEN_LIMIT:,} tokens. Move situational sections into skills or docs read on demand. Edits apply after /clear or a restart."))
     n, t = idle_summary(res, idle_minutes)
     if n:
         out.append((t * W_WRITE, f"{n} cache rebuilds after >{idle_minutes} min idle re-wrote ~{t:,} tokens to the cache. After a long break, start a fresh session (or resume from a short summary you paste in) instead of continuing; /compact on an expired cache reprocesses the full history uncached."))
     avg_read = S["cache_read"] // turns
-    if avg_read > 80000:
+    if avg_read > CACHE_READ_PER_TURN_LIMIT:
         out.append((S["cache_read"] * W_READ, f"Average context re-read per turn is ~{avg_read:,} tokens. Cache reads are cheap per token, but long sessions make every turn bigger. Start a fresh session per task and /compact at natural breaks between tasks."))
     sw = sum(s["model_switches"] for s in res["sessions"].values())
     if sw:
@@ -174,15 +181,15 @@ def fixes(res, claude_mds, projs, idle_minutes=DEFAULT_IDLE_MIN):
     starts = [c for p in projs.values() for c in p["first_ctx"]]
     if starts:
         avg = sum(starts) // len(starts)
-        if avg > 20000:
+        if avg > FIRST_TURN_TOKEN_LIMIT:
             out.append((avg * len(starts) * W_WRITE, f"Average first-turn context is {avg:,} tokens. Run /context in a new session to see what loads (CLAUDE.md, skills, MCP tools) and trim what this project doesn't need."))
     subt = total(S, "sub_")
-    if subt / grand > 0.3:
+    if subt / grand > SUBAGENT_SHARE_LIMIT:
         out.append((S["sub_cache_write"] * W_WRITE + S["sub_cache_read"] * W_READ + S["sub_input"] + S["sub_output"] * 5,
                     f"Subagents account for {subt/grand:.0%} of recorded tokens. Each starts its own context; use them for broad searches with narrow prompts."))
-    big = [x for x in res["tool_outputs"] if x["est_tokens"] > 5000]
+    big = [x for x in res["tool_outputs"] if x["est_tokens"] > TOOL_OUTPUT_TOKEN_LIMIT]
     if big:
         tt = sum(x["est_tokens"] for x in big)
-        out.append((tt * W_WRITE, f"{len(big)} tool outputs over 5k tokens (~{tt:,} total, estimated) entered the context. Read files with offsets/limits and pipe command output through head or grep."))
+        out.append((tt * W_WRITE, f"{len(big)} tool outputs over {TOOL_OUTPUT_TOKEN_LIMIT / 1000:g}k tokens (~{tt:,} total, estimated) entered the context. Read files with offsets/limits and pipe command output through head or grep."))
     out.sort(key=lambda x: -x[0])
     return [t for _, t in out]
