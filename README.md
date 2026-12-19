@@ -1,5 +1,7 @@
 # cc-quota-doctor
 
+[![Tests](https://github.com/raunakpathak20/cc-quota-doctor-/actions/workflows/test.yml/badge.svg)](https://github.com/raunakpathak20/cc-quota-doctor-/actions/workflows/test.yml)
+
 **Find out why Claude Code is eating your quota, using only the transcripts already on your machine.**
 
 Usage counters tell you *how much* you used. `cc-quota-doctor` tells you *where it went* (cache reads, idle cache rebuilds, subagents, huge tool outputs, a bloated CLAUDE.md) and ends with the top 3 fixes for your own usage. It runs offline, needs no dependencies, and uploads nothing.
